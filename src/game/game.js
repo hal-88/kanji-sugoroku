@@ -372,7 +372,7 @@ async function rollAndGo(p, mods) {
 
   const q = S.bag.next();
   p.stats.asked++;
-  const res = await askQuestion(p, q, { hint: p.hint, cpu: p.cpu ? planAnswer(p, q, S.settings.time, p.hint) : null });
+  const { res, side } = await askQuestion(p, q, { hint: p.hint, cpu: p.cpu ? planAnswer(p, q, S.settings.time, p.hint) : null });
   const word = `<ruby>${esc(q.kanji)}<rt>${esc(q.yomi)}</rt></ruby>`;
 
   if (!res.correct) {
@@ -385,6 +385,7 @@ async function rollAndGo(p, mods) {
       body: `<p>${lead} 正しい 読みは…</p><div class="r-word">${word}</div>${res.input ? `<p class="r-yours">こたえ：${esc(res.input)}</p>` : ''}<p><b>${esc(p.name)}</b> は 進めません</p>`,
       buttons: [{ label: 'つぎへ', value: true, kind: 'primary' }],
     }, 2600));
+    await sidePenalty(side, q);
     return;
   }
 
@@ -404,6 +405,7 @@ async function rollAndGo(p, mods) {
   floater(p.i, `＋${pts.total}`);
   sfx('point');
   await wait(300);
+  await sidePenalty(side, q);
   await move(p, n, { shops: true });
   if (p.pos >= GOAL) return reachGoal(p);
   if (await maybeDuel(p)) return;   // 決闘に 負けて もどったら マスの できごとは なし
@@ -1339,23 +1341,87 @@ async function reachGoal(p) {
 }
 
 /* ---------- 問題 ---------- */
+// CPU の 答え（考えた 時間から 決めるので、どの iPad でも 同じ）
+const cpuAnswer = (plan, q) => (plan.pass ? { correct: false, pass: true }
+  : { correct: isCorrect(plan.text, q), input: plan.text, timeLeft: S.settings.time ? Math.max(0, S.settings.time - plan.think) : 0 });
+
+// もどり値：{ res＝番の人の 答え, side＝[{ w, ok }] 待っていた人の 答え（オンラインだけ） }
+// オンラインでは、待っている人も 同じ 問題を 自分の iPad で 答える
 async function askQuestion(p, q, opts) {
   const id = gameId;
-  if (!NET || p.cpu) return questionDlg(p, q, opts);
-  if (NET.isMe(p)) {
-    const res = await questionDlg(p, q, opts);
-    const e = await NET.commit('ans', res);
-    chk(id);
-    if (e.k === 'leave') { leaveTo(e); return { correct: false, pass: true }; }
-    return e.v;
+  if (!NET) return { res: await questionDlg(p, q, opts), side: [] };
+  // 書く 場所と CPU の 答えは、どの iPad でも 同じ 順番で 決める
+  const aSlot = p.cpu ? null : NET.reserve();
+  const slots = S.players.filter(w => w !== p).map(w => (w.cpu ? { w, plan: planAnswer(w, q, S.settings.time, false) } : { w, slot: NET.reserve() }));
+  const mine = me();
+
+  let aP;   // 番の人の 答え（{ k, v }）
+  if (p.cpu) {
+    aP = mine ? sleep(opts.cpu.think * 1000).then(() => ({ k: 'ans', v: cpuAnswer(opts.cpu, q) }))
+      : questionDlg(p, q, opts).then(v => ({ k: 'ans', v }));
+  } else if (NET.isMe(p)) aP = questionDlg(p, q, opts).then(v => aSlot.write('ans', v));
+  else if (mine) aP = aSlot.wait(p);
+  else aP = questionDlg(p, q, { ...opts, watch: aSlot.wait(p) });
+
+  const sideP = slots.map(s => {
+    if (s.plan) return { k: 'wans', v: cpuAnswer(s.plan, q).correct ? 1 : 0 };
+    if (s.w === mine) return questionDlg(p, q, { side: aP }).then(r => s.slot.write('wans', r.correct ? 1 : 0));
+    return s.slot.wait(s.w);
+  });
+  const all = Promise.all([aP, ...sideP]);
+  // 自分が 答えおわっても まだの人が いたら、ひとこと 出す
+  let ready = false;
+  all.then(() => { ready = true; }, () => {});
+  const mineP = mine === p ? aP : sideP[slots.findIndex(s => s.w === mine)];
+  if (mineP) Promise.resolve(mineP).then(() => setTimeout(() => { if (!ready && id === gameId) toast('みんなの こたえを まっているよ…'); }, 500), () => {});
+
+  const [a, ...ws] = await all;
+  chk(id);
+  if (!a || ws.some(e => !e)) throw new Abort();
+  let res = a.v;
+  if (a.k === 'leave') { leaveTo(a); res = { correct: false, pass: true }; }
+  const side = [];
+  ws.forEach((e, k) => {
+    if (e.k === 'leave') { leaveTo(e); return; }   // ぬけた人は もどらない
+    side.push({ w: slots[k].w, ok: !!e.v });
+  });
+  return { res, side };
+}
+
+// 待っている あいだの 問題：まちがえたら 1マス、つづけて まちがえたら 2マス もどる
+async function sidePenalty(side, q) {
+  if (!side.length) return;
+  const rows = side.map(s => {
+    const w = s.w;
+    w.sideMiss = s.ok ? 0 : (w.sideMiss || 0) + 1;
+    const want = s.ok ? 0 : w.sideMiss >= 2 ? 2 : 1;
+    s.back = Math.min(want, w.pos);
+    if (!s.ok && !w.stats.missed.includes(q)) w.stats.missed.push(q);
+    const text = s.ok ? 'せいかい！' : !s.back ? 'スタートなので そのまま' : `${want === 2 ? 'つづけて まちがい！ ' : ''}${s.back}マス もどる`;
+    return `<div class="side-row ${s.ok ? 'ok' : 'ng'}">${ava(w)}<span class="nm">${esc(w.name)}</span><b class="mk">${s.ok ? '○' : '×'}</b><span class="tx">${text}</span></div>`;
+  }).join('');
+  const bad = side.some(s => !s.ok);
+  await dlg({
+    tone: bad ? 'bad' : 'good', title: 'まっていた人の こたえ',
+    body: `<div class="side-list">${rows}</div>`,
+    buttons: [{ label: 'つぎへ', value: true, kind: 'primary' }], auto: bad ? 2800 : 1700,
+  });
+  for (const s of side) {
+    if (!s.back) continue;
+    await lookAt(s.w.i, 450);
+    sfx('hit');
+    Stage.sad(s.w.i);
+    await wait(250);
+    await move(s.w, -s.back);
+    toast(`${s.w.name} は ${s.back}マス もどった`, 'bad');
+    await wait(700);
   }
-  const e = await questionDlg(p, q, { ...opts, watch: NET.next(p) });
-  if (e.k === 'leave') { leaveTo(e); return { correct: false, pass: true }; }
-  return e.v;
+  lookBack();
 }
 
 // watch＝ほかの iPad の人の 答えを 待つ（届いたら その { k, v } で とじる）
-function questionDlg(p, q, { hint = false, cpu = null, watch = null } = {}) {
+// side＝待っている人が 自分も 答える（side は 番の人の 答えの Promise。番の人が 答えおわるまで とじない）
+function questionDlg(p, q, { hint = false, cpu = null, watch = null, side = null } = {}) {
   const limit = S.settings.time;
   const owner = !cpu && !watch;   // この iPad で 答える
   const timer = limit ? `<div class="timer"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="bar" cx="30" cy="30" r="25" pathLength="1"/></svg><b>${limit}</b></div>` : '';
@@ -1365,7 +1431,7 @@ function questionDlg(p, q, { hint = false, cpu = null, watch = null } = {}) {
       ${timer}
     </div>
     <div class="q-card"><div class="q-kanji ${Array.from(q.kanji).length >= 3 ? 'len3' : ''}">${esc(q.kanji)}</div></div>
-    <p class="q-lead">この 漢字の 読みかたは？</p>
+    <p class="q-lead">${side ? 'あなたも こたえよう！<small class="q-side">まちがえると 1マス もどるよ</small>' : 'この 漢字の 読みかたは？'}</p>
     ${hint ? `<p class="q-hint">ヒント：さいしょの 文字は「<b>${esc(Array.from(q.yomi)[0])}</b>」</p>` : ''}
     <form class="q-form" autocomplete="off">
       <input class="q-input" type="text" lang="ja" placeholder="ひらがなで こたえよう" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
@@ -1380,7 +1446,26 @@ function questionDlg(p, q, { hint = false, cpu = null, watch = null } = {}) {
       let raf = 0, done = false, lastSec = -1;
       const left = () => limit ? Math.max(0, limit - (performance.now() - start) / 1000) : 0;
       let iv = 0;
-      const end = r => { if (done) return; done = true; cancelAnimationFrame(raf); clearInterval(iv); finish(r); };
+      const close = r => { if (done) return; done = true; cancelAnimationFrame(raf); clearInterval(iv); finish(r); };
+      // 待っている人（side）は、答えても 番の人が おわるまで 画面を とじない
+      let held = null, turnEnd = false, grace = 0;
+      const end = r => {
+        if (done || held) return;
+        if (!side) { close(r); return; }
+        held = r;
+        cancelAnimationFrame(raf); clearInterval(iv); clearTimeout(grace);
+        input.readOnly = true;
+        el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        warn.classList.add('ok');
+        warn.textContent = r.timeout ? '時間ぎれ…' : `こたえたよ！ ${p.name} さんを まっています…`;
+        if (turnEnd) setTimeout(() => close(r), 400);
+      };
+      if (side) side.then(() => {
+        turnEnd = true;
+        if (held) close(held);
+        // 時間が「なし」のときは、番の人が 答えたら あと10秒
+        else if (!limit && !done) { warn.textContent = 'あと 10秒で しめきり！'; grace = setTimeout(() => end({ correct: false, timeout: true }), 10000); }
+      }, () => {});
       const shake = node => { node.animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'none' }], { duration: 350 }); };
       $('.q-form', el).addEventListener('submit', e => {
         e.preventDefault();
@@ -1435,7 +1520,7 @@ function questionDlg(p, q, { hint = false, cpu = null, watch = null } = {}) {
           setTimeout(() => finish(e), 500);
         });
       } else setTimeout(() => { if (!done) input.focus(); }, 90);
-      return () => { done = true; cancelAnimationFrame(raf); clearInterval(iv); };
+      return () => { done = true; cancelAnimationFrame(raf); clearInterval(iv); clearTimeout(grace); };
     },
   });
 }

@@ -189,6 +189,18 @@ export async function makeNet(code, round) {
     },
     /** p さんが えらぶのを 待つ（{ k, v } が 返る） */
     next(p) { return entryAt(cursor++, p); },
+    /** 場所を 先に とっておく（同じ 問題を みんなが 同時に 答える とき）。write＝自分の 答えを 書く／wait＝p さんの 答えを 待つ */
+    reserve() {
+      const n = cursor++;
+      return {
+        async write(k, v) {
+          const e = { k, v };
+          if (await db.claim(`${base}/${n}`, e)) return e;
+          return (await db.get(`${base}/${n}`)) || entryAt(n, null);
+        },
+        wait: p => entryAt(n, p),
+      };
+    },
     /** 早い者勝ち（読み早押し）：mine が { k, v } に なったら 書いてみる。だれかが 先に 書いたら そちらが 返る */
     race(mine) {
       const n = cursor++;
