@@ -1,1 +1,197 @@
-はった
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "sugoroku": {
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!data.exists() || !data.child('meta/createdAt').exists() || data.child('meta/createdAt').val() < now - 21600000 || (!newData.exists() && !data.child('members').exists()) || (!newData.exists() && data.child('members/' + auth.uid).exists()))",
+          "meta": {
+            ".write": "auth != null && data.exists() && root.child('sugoroku/rooms/' + $code + '/members/' + auth.uid).exists()",
+            ".validate": "newData.hasChildren(['createdAt', 'host', 'status'])",
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "host": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "status": {
+              ".validate": "newData.val() === 'lobby' || newData.val() === 'playing'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "settings": {
+            ".write": "auth != null && data.exists() && root.child('sugoroku/rooms/' + $code + '/meta/host').val() === auth.uid",
+            "grade": {
+              ".validate": "newData.val() === 4 || newData.val() === 5 || newData.val() === 6"
+            },
+            "time": {
+              ".validate": "newData.val() === 0 || newData.val() === 12 || newData.val() === 20 || newData.val() === 30"
+            },
+            "map": {
+              ".validate": "newData.val() === 'short' || newData.val() === 'normal' || newData.val() === 'long'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "members": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('sugoroku/rooms/' + $code + '/meta').exists()",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 6"
+              },
+              "char": {
+                ".validate": "newData.val() === 'tanuki' || newData.val() === 'neko' || newData.val() === 'usagi' || newData.val() === 'pengin'"
+              },
+              "joinedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "online": {
+                ".validate": "newData.isBoolean()"
+              },
+              "left": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "cpus": {
+            ".write": "auth != null && root.child('sugoroku/rooms/' + $code + '/meta/host').val() === auth.uid",
+            "$id": {
+              "char": {
+                ".validate": "newData.val() === 'tanuki' || newData.val() === 'neko' || newData.val() === 'usagi' || newData.val() === 'pengin'"
+              },
+              "cpu": {
+                ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "game": {
+            ".write": "auth != null && root.child('sugoroku/rooms/' + $code + '/meta/host').val() === auth.uid"
+          },
+          "log": {
+            "$round": {
+              "$n": {
+                ".write": "auth != null && !data.exists() && root.child('sugoroku/rooms/' + $code + '/members/' + auth.uid).exists()",
+                ".validate": "newData.hasChildren(['k']) && newData.child('k').isString() && newData.child('k').val().length <= 10"
+              }
+            }
+          }
+        }
+      }
+    },
+    "duel": {
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!data.exists() || !data.child('meta/createdAt').exists() || data.child('meta/createdAt').val() < now - 21600000)",
+          "meta": {
+            ".write": "auth != null && data.exists() && root.child('duel/rooms/' + $code + '/meta/host').val() === auth.uid",
+            ".validate": "newData.hasChildren(['createdAt', 'host', 'status'])",
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "host": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "status": {
+              ".validate": "newData.val() === 'lobby' || newData.val() === 'playing'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "members": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('duel/rooms/' + $code + '/meta').exists()",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+              },
+              "subjects": {
+                ".validate": "newData.isString() && newData.val().length <= 2"
+              },
+              "deck": {
+                ".validate": "newData.isString() && newData.val().length <= 240"
+              },
+              "ready": {
+                ".validate": "newData.isBoolean()"
+              },
+              "online": {
+                ".validate": "newData.isBoolean()"
+              },
+              "joinedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "left": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "game": {
+            ".write": "auth != null && root.child('duel/rooms/' + $code + '/meta/host').val() === auth.uid",
+            "seed": {
+              ".validate": "newData.isNumber()"
+            },
+            "first": {
+              ".validate": "newData.val() === 0 || newData.val() === 1"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "order": {
+              "$i": {
+                ".validate": "($i === '0' || $i === '1') && newData.isString() && newData.val().length <= 128"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "log": {
+            ".write": "auth != null && !newData.exists() && root.child('duel/rooms/' + $code + '/meta/host').val() === auth.uid",
+            "$n": {
+              ".write": "auth != null && !data.exists() && root.child('duel/rooms/' + $code + '/members/' + auth.uid).exists()",
+              ".validate": "newData.hasChildren(['k', 'p']) && (newData.child('p').val() === 0 || newData.child('p').val() === 1)",
+              "k": {
+                ".validate": "newData.val() === 'play' || newData.val() === 'atk' || newData.val() === 'pick' || newData.val() === 'ans' || newData.val() === 'end'"
+              },
+              "p": {
+                ".validate": "newData.isNumber()"
+              },
+              "u": {
+                ".validate": "newData.isNumber()"
+              },
+              "t": {
+                ".validate": "newData.isNumber() || newData.val() === 'life'"
+              },
+              "i": {
+                ".validate": "newData.isNumber()"
+              },
+              "x": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
