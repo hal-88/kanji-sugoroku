@@ -18,7 +18,7 @@ setPortraits(portraits);
 /* ---------- 設定（この端末に覚えておく） ---------- */
 const KEY = 'kanji-sugoroku-3d';
 const DEFAULTS = {
-  count: 2, grade: 4, time: 20, map: 'normal',
+  count: 2, grade: 4, time: 12, map: 'normal',
   players: CHARACTERS.map(c => ({ char: c.id, name: '' })),
 };
 let setup = structuredClone(DEFAULTS);

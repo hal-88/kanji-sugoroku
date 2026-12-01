@@ -135,9 +135,13 @@ export function startGame(settings, exitTo, net = null) {
   NET = net;
   onExit = exitTo;
   seedRng(settings.seed ?? newSeed());
+  // オンラインは 順番を くじで きめる（運のたね で まぜるので みんなの iPad で 同じ 順番）
+  const entry = settings.players.map((p, o) => ({ ...p, o }));
+  if (net) for (let i = entry.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [entry[i], entry[j]] = [entry[j], entry[i]]; }
   S = {
     settings,
-    players: settings.players.map((p, i) => ({
+    players: entry.map((p, i) => ({
+      o: p.o,   // 部屋での ならび（ルーレットの 絵に 使う）
       i, char: p.char, name: p.name || charDef(p.char).name, cpu: p.cpu || 0, plan: null, uid: p.uid || null,
       pos: 0, points: 0, skip: false, cards: [], usedCard: 0, hint: false,   // usedCard＝この番に 使った まい数
       stats: { asked: 0, correct: 0, missed: [], cardsUsed: 0 },
@@ -163,6 +167,7 @@ export function stopGame() {
   S = null;
   setRollReady(false);
   $('#hand').innerHTML = '';
+  $('#order-roulette')?.remove();
   Stage.setPlayers([]);
   Stage.setCurrent(-1);
   Stage.setView('orbit');
@@ -244,11 +249,58 @@ async function splash(html) {
 async function lookAt(i, ms = 500) { Stage.setFocus(i); await wait(ms); }
 function lookBack() { Stage.setFocus(null); }
 
+/* ---------- 順番ルーレット（オンラインの はじめ） ---------- */
+// 順番は startGame で もう きまっている。ここは 見せるだけ（時間は きまった 長さ なので みんなの 画面が そろう）
+async function orderRoulette() {
+  const tiles = [...S.players].sort((a, b) => a.o - b.o);   // 部屋での ならび
+  const el = document.createElement('div');
+  el.id = 'order-roulette';
+  el.className = 'order-roulette';
+  el.innerHTML = `
+    <div class="or-box">
+      <div class="or-title">じゅんばん ルーレット</div>
+      <div class="or-row">${tiles.map(p => `<div class="or-tile" data-i="${p.i}">${ava(p, 'lg')}<span class="nm">${esc(p.name)}</span><b class="or-rank"></b></div>`).join('')}</div>
+      <div class="or-msg">だれが 1番かな？</div>
+    </div>`;
+  document.body.append(el);
+  const tile = p => $(`.or-tile[data-i="${p.i}"]`, el);
+  const fix = (p, k) => { const t = tile(p); t.classList.remove('on'); t.classList.add('set'); $('.or-rank', t).textContent = `${k + 1}番`; };
+  try {
+    await wait(700);
+    let rest = tiles.slice();
+    for (let k = 0; k < S.players.length; k++) {
+      const p = S.players[k];
+      if (k && rest.length > 1) $('.or-msg', el).textContent = `つぎは ${k + 1}番！`;
+      if (rest.length > 1 && !REDUCED) {
+        // ぐるぐる 光らせて、だんだん ゆっくりに して p で 止める
+        const n = rest.length * (k ? 2 : 3) + rest.indexOf(p) + 1;
+        for (let s = 0; s < n; s++) {
+          rest.forEach(q => tile(q).classList.toggle('on', q === rest[s % rest.length]));
+          sfx('tick');
+          const left = n - 1 - s;
+          await wait(left > 5 ? 80 : 80 + (6 - left) * 55);
+        }
+        await wait(250);
+      }
+      fix(p, k);
+      sfx(k ? 'point' : 'rolled');
+      rest = rest.filter(q => q !== p);
+      await wait(rest.length ? 550 : 300);
+    }
+    $('.or-msg', el).textContent = `${S.players[0].name} から スタート！`;
+    sfx('good');
+    await wait(1600);
+  } finally {
+    el.remove();
+  }
+}
+
 /* ---------- 進行 ---------- */
 async function run() {
   const id = gameId, st = S;
   try {
     await wait(600);
+    if (NET) await orderRoulette();
     toast('みんなに カードを 1まい くばったよ！', 'good');
     sfx('card');
     await wait(900);

@@ -170,7 +170,7 @@ function paintRoom() {
   }).join('');
   $('#room-host-only').hidden = !host;
   $$('#room-grade button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.grade || 4))));
-  $$('#room-time button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.time ?? 20))));
+  $$('#room-time button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.time ?? 12))));
   const mapNow = host ? hostMap : room.settings?.map || 'normal';
   $$('#room-map button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mapNow)));
   $('#btn-add-cpu').disabled = list.length >= ONLINE.maxPlayers;

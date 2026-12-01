@@ -68,7 +68,7 @@ export async function createRoom({ name, char }) {
     try {
       await db.set(R(code), {
         meta: { createdAt: db.now(), host: db.uid, status: 'lobby' },
-        settings: { grade: 4, time: 20 },
+        settings: { grade: 4, time: 12 },
         members: { [db.uid]: { name: cleanName(name), char, joinedAt: db.now(), online: true } },
       });
     } catch (e) { continue; }
@@ -131,7 +131,7 @@ export async function startRound(code, room, map) {
   const round = (room.game?.round || 0) + 1;
   await db.set(R(code, 'game'), {
     round, seed: (Math.random() * 0xffffffff) >>> 0, players,
-    grade: room.settings?.grade || 4, time: room.settings?.time ?? 20,
+    grade: room.settings?.grade || 4, time: room.settings?.time ?? 12,
     map: map || room.settings?.map || 'normal',
   });
   await db.update(R(code, 'meta'), { status: 'playing' });
