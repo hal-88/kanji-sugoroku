@@ -10,7 +10,7 @@
 //   members  { uid: { name, char, joinedAt, online, left } }
 //   cpus     { id: { char, cpu, at } }       … ホストが 入れた CPU
 //   game     { round, seed, grade, time, map, players: [{ uid?, name, char, cpu }] }
-//   log      { 回: { 番号: { k, v } } }       … k＝なにを えらんだか（'leave' は「ぬけたので CPU に」）
+//   log      { 回: { 番号: { k, v } } }       … k＝なにを えらんだか（'leave' は「ぬけたので CPU に」・'back' は「もどったので 人に」・'stay' は「まだ CPU の まま」）
 import { FIREBASE_CONFIG, ONLINE } from './config.js';
 
 const forceLocal = new URLSearchParams(location.search).has('local');
@@ -68,7 +68,7 @@ export async function createRoom({ name, char }) {
     try {
       await db.set(R(code), {
         meta: { createdAt: db.now(), host: db.uid, status: 'lobby' },
-        settings: { grade: 4, time: 12 },
+        settings: { grade: 6, time: 12 },
         members: { [db.uid]: { name: cleanName(name), char, joinedAt: db.now(), online: true } },
       });
     } catch (e) { continue; }
@@ -131,7 +131,7 @@ export async function startRound(code, room, map) {
   const round = (room.game?.round || 0) + 1;
   await db.set(R(code, 'game'), {
     round, seed: (Math.random() * 0xffffffff) >>> 0, players,
-    grade: room.settings?.grade || 4, time: room.settings?.time ?? 12,
+    grade: room.settings?.grade || 6, time: room.settings?.time ?? 12,
     map: map || room.settings?.map || 'normal',
   });
   await db.update(R(code, 'meta'), { status: 'playing' });
@@ -148,9 +148,10 @@ export async function makeNet(code, round) {
   const offs = new Set();
   const offM = db.listen(R(code, 'members'), m => { members = m || {}; checks.forEach(f => f()); });
 
-  function entryAt(n, p) {
+  // mode 'leave'＝p さんが えらぶのを 待つ／'back'＝CPU に かわった p さんが もどったかを 待つ
+  function entryAt(n, p, mode = 'leave') {
     return new Promise(resolve => {
-      let timer = 0, done = false, off = null;
+      let timer = 0, done = false, off = null, seen = '';
       const end = v => {
         if (done) return;
         done = true;
@@ -160,12 +161,21 @@ export async function makeNet(code, round) {
       };
       const stop = () => end(null);
       // 待っている人が ぬけた・切れたままなら、その人を CPU に かえる（だれが 書いても 同じ 中身）
+      // 'back' のときは、もどっていなければ「まだ」（stay）を 書く。つながっている人は 少しだけ 待つ
       const check = () => {
         if (!p || done) return;
         const m = members[p.uid];
-        const gone = !m || m.left, off2 = m && m.online === false;
-        if ((gone || off2) && !timer) timer = setTimeout(() => db.claim(`${base}/${n}`, { k: 'leave', v: p.i }), gone ? ONLINE.goneMs : ONLINE.offlineMs);
-        else if (!gone && !off2 && timer) { clearTimeout(timer); timer = 0; }
+        const now = !m || m.left ? 'gone' : m.online === false ? 'off' : 'on';
+        if (now === seen) return;
+        seen = now;
+        clearTimeout(timer); timer = 0;
+        if (mode === 'back') {
+          const ms = { gone: ONLINE.goneMs, off: ONLINE.backOffMs, on: ONLINE.backWaitMs }[now];
+          const e = now === 'gone' ? { k: 'stay', v: p.i, gone: 1 } : { k: 'stay', v: p.i };
+          timer = setTimeout(() => db.claim(`${base}/${n}`, e), ms);
+        } else if (now !== 'on') {
+          timer = setTimeout(() => db.claim(`${base}/${n}`, { k: 'leave', v: p.i }), now === 'gone' ? ONLINE.goneMs : ONLINE.offlineMs);
+        }
       };
       // もう 書かれていると Firebase は すぐ（listen の 中で）知らせてくるので、off は あとから 止める
       off = db.listen(`${base}/${n}`, v => { if (v) end(v); });
@@ -189,6 +199,15 @@ export async function makeNet(code, round) {
     },
     /** p さんが えらぶのを 待つ（{ k, v } が 返る） */
     next(p) { return entryAt(cursor++, p); },
+    /** CPU に かわった p さんが もどってきたかを きく（{ k:'back' } か { k:'stay' }）。
+     *  p さんの iPad は「もどったよ」を 書く。ほかの iPad は 少し 待ってから「まだ」を 書く（早い者勝ち） */
+    async back(p) {
+      const n = cursor++;
+      if (p.uid !== db.uid) return entryAt(n, p, 'back');
+      const e = { k: 'back', v: p.i };
+      if (await db.claim(`${base}/${n}`, e)) return e;
+      return (await db.get(`${base}/${n}`)) || entryAt(n, null);
+    },
     /** 場所を 先に とっておく（同じ 問題を みんなが 同時に 答える とき）。write＝自分の 答えを 書く／wait＝p さんの 答えを 待つ */
     reserve() {
       const n = cursor++;

@@ -351,6 +351,12 @@ b{font-weight:900}
 .hand-label{font-size:12px;font-weight:900;margin-bottom:5px;white-space:nowrap}
 .hand-label small{color:var(--ink-2);font-size:11px}
 .hand-row{display:flex;gap:8px;justify-content:flex-end}
+.hand-row[data-peek]{cursor:pointer}
+.hand-peek{margin-left:6px;padding:4px 14px;border:2.5px solid var(--ink);border-radius:999px;background:#FFD45C;color:var(--ink);font:inherit;font-weight:900;cursor:pointer}
+/* 1台で あそぶとき：カードの 中身に かぶせる「○○さんだけ 見てね」の ふた */
+.sheet.covered .under,.sheet.covered .s-actions,.sheet:not(.covered) .cover{display:none}
+.cover{text-align:center;padding:4px 0 8px}
+.cover-ava{display:flex;justify-content:center;gap:12px;margin:6px 0}
 .pcard .hand-count{position:absolute;bottom:-9px;right:10px;display:flex;gap:2px}
 .hand-count i{width:13px;height:18px;border:2px solid var(--ink);border-radius:3px;background:repeating-linear-gradient(45deg,#FF8FA8 0 3px,#FF7A96 3px 6px)}
 .pick-btn .hand-count{display:flex;gap:2px;justify-content:center;min-height:18px}
@@ -584,7 +590,7 @@ b{font-weight:900}
 .sp-who b{font-size:15px;max-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-who i{font-style:normal;font-family:var(--pop);font-size:24px;color:#E8A100;-webkit-text-stroke:.6px var(--ink)}
 .sp-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sp-btn{min-height:58px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-weight:900;font-size:17px;box-shadow:0 4px 0 var(--ink);padding:4px;word-break:break-all}
+.sp-btn{min-height:58px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-weight:900;font-size:17px;box-shadow:0 4px 0 var(--ink);padding:4px;word-break:break-all;touch-action:none}
 .sp-side:not(.mine) .sp-btn{cursor:default}
 .sp-side.mine:not(.locked) .sp-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .sp-btn.wait{color:#C9BFD6}
@@ -623,3 +629,136 @@ b{font-weight:900}
 .sp-btn.kj{font-family:"Klee One",var(--font);font-weight:600;font-size:34px;min-height:64px}
 .jk-left{text-align:center;font-size:12px;color:var(--ink-2);margin:6px 0 0}
 @media (max-width:560px){ .sp-btns{grid-template-columns:1fr} .sp-btn{min-height:44px;font-size:16px} }
+
+/* ---------- 決闘：漢字つなひき ---------- */
+/* はた（つなの まん中）が 赤い 線を こえたら かち。つなは 1回で 5% 動く（4回で 線を こえる） */
+.tg-field{position:relative;height:76px;border:3px solid var(--ink);border-radius:18px;overflow:hidden;
+  background:linear-gradient(#E8F7D4 0 62%,#CDEBA9 62%)}
+.tg-line{position:absolute;top:0;bottom:0;width:0;border-left:3px dashed rgba(43,34,51,.28)}
+.tg-line.mid{left:calc(50% - 1.5px)}
+.tg-line.goal{border-left:4px solid var(--red)}
+.tg-line.goal.left{left:calc(31% - 2px)}
+.tg-line.goal.right{left:calc(69% - 2px)}
+.tg-rope{position:absolute;top:0;bottom:0;left:calc(22% - var(--x,0) * 5%);width:56%;display:flex;align-items:center;transition:left .3s cubic-bezier(.3,1.5,.5,1)}
+.tg-cord{flex:1;height:11px;margin:0 -6px;border:2.5px solid var(--ink);border-radius:999px;background:repeating-linear-gradient(115deg,#F0D49A 0 7px,#C99F58 7px 14px)}
+.tg-flag{position:absolute;left:50%;top:50%;width:16px;height:40px;margin:-20px 0 0 -8px;border:2.5px solid var(--ink);border-radius:5px;background:var(--red)}
+.tg-pl{position:relative;z-index:1;flex:none}
+.tg-pl .ava{width:54px;height:54px}
+.tg-rope.tug-l .tg-pl.left,.tg-rope.tug-r .tg-pl.right{animation:tgPull .32s ease-out}
+.tg-rope.tug-l .tg-pl.left{--lean:-14deg}
+.tg-rope.tug-r .tg-pl.right{--lean:14deg}
+@keyframes tgPull{35%{transform:rotate(var(--lean)) scale(1.12)}}
+.tg-time{height:9px;margin:6px 40px 0;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:#fff}
+.tg-time i{display:block;height:100%;background:var(--yellow);transform-origin:left center}
+.tg-time.run i{animation:tgTime var(--t) linear forwards}
+.tg-time.end i{animation:none;transform:scaleX(0)}
+@keyframes tgTime{to{transform:scaleX(0)}}
+.tg-msg{min-height:1.5em;margin:6px 0}
+.tg-sides{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tg-q{display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid var(--ink);border-radius:16px;background:#FFFBEF;padding:6px 8px}
+.tg-q b{font-family:"Klee One",var(--font);font-weight:600;font-size:46px;line-height:1.15;white-space:nowrap}
+.tg-q span{font-weight:900;font-size:22px;color:var(--blue);letter-spacing:.06em;white-space:nowrap}
+.tg-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tg-btn{min-height:82px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink);padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none}
+.tg-btn small{font-size:13px;font-weight:900}
+.tg-btn i{position:relative;display:block;width:40px;height:40px}
+.tg-btn.maru i{border:8px solid var(--red);border-radius:50%}
+.tg-btn.batsu i::before,.tg-btn.batsu i::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:9px;margin:-4.5px 0 0 -24px;border-radius:5px;background:var(--blue)}
+.tg-btn.batsu i::before{transform:rotate(45deg)}
+.tg-btn.batsu i::after{transform:rotate(-45deg)}
+.sp-side:not(.mine) .tg-btn{cursor:default;opacity:.75}
+.tg-side.mine .tg-btn:active,.tg-btn.press{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.tg-btn.hit{background:#DDF6E6;border-color:#2F9E5B}
+.tg-btn.miss{background:#FFD9D9;border-color:#D64545}
+.tg-side.pulled .tg-q{background:#E3F8EA;border-color:#2F9E5B}
+.tg-side.fell .tg-q{background:#FFE9E9;border-color:#D64545}
+.tg-side.fell .tg-btns{opacity:.4}
+.tg-side.fell .sp-note{color:#C23B3B}
+@media (max-width:560px){ .tg-q b{font-size:34px} .tg-q span{font-size:17px} .tg-btn{min-height:64px} .tg-pl .ava{width:40px;height:40px} }
+
+/* ---------- 決闘：画数じゅんばんタッチ／部首なかまさがし ---------- */
+.sheet.tile-sheet{width:min(920px,100%)}
+.tl-grid{display:grid;gap:8px;margin:0 auto;width:100%}
+.tl-grid.kaku{grid-template-columns:1fr 1fr;max-width:250px}
+.tl-grid.nakama{grid-template-columns:repeat(4,1fr);gap:6px}
+.tl-btn{position:relative;aspect-ratio:1;min-width:0;border:3px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 4px 0 var(--ink);padding:0;display:grid;place-items:center;touch-action:none}
+.tl-btn b{font-family:"Klee One",var(--font);font-weight:600;font-size:60px;line-height:1}
+.tl-grid.nakama .tl-btn b{font-size:38px}
+.tl-btn.wait{color:#C9BFD6}
+.tl-btn.pop,.tl-card b.pop{animation:spPop .22s cubic-bezier(.3,1.6,.5,1)}
+.sp-side:not(.mine) .tl-btn{cursor:default}
+.tl-side.mine:not(.locked) .tl-btn:active,.tl-btn.press{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.tl-btn.on{background:color-mix(in srgb, var(--c) 38%, #fff);transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.tl-btn.ans{background:#E3F8EA;border-color:#2F9E5B}
+.tl-btn.miss{background:#FF7A7A;color:#fff}
+.tl-btn em{position:absolute;top:4px;left:4px;min-width:24px;height:24px;padding:0 4px;border-radius:999px;background:var(--ink);color:#fff;font-style:normal;font-family:var(--pop);font-size:14px;line-height:24px;text-align:center}
+.tl-btn small{position:absolute;right:6px;bottom:3px;font-size:13px;font-weight:900;color:var(--ink-2)}
+.tl-btn.miss small{color:#fff}
+.tl-card{display:flex;flex-direction:column;align-items:center;gap:2px;border:4px solid var(--ink);border-radius:18px;background:#FFFBEF;padding:8px 12px;box-shadow:0 5px 0 var(--ink);font-weight:900;font-size:14px;text-align:center;white-space:nowrap}
+.tl-card > b{font-size:23px;color:var(--red);line-height:1.3}
+.tl-steps{display:flex;align-items:flex-end;gap:5px;height:38px;margin-top:6px}
+.tl-steps i{width:14px;border:2px solid var(--ink);border-radius:4px;background:var(--blue)}
+.tl-steps i:nth-child(1){height:28%}
+.tl-steps i:nth-child(2){height:52%}
+.tl-steps i:nth-child(3){height:76%}
+.tl-steps i:nth-child(4){height:100%}
+.tl-hint{margin-top:6px;width:66px;height:66px;border:3px dashed #C9BFD6;border-radius:14px;display:grid;place-items:center;font-size:11px;line-height:1.3;color:var(--ink-2);white-space:normal}
+.tl-hint.open{border:3px solid var(--ink);background:#EEF6FF;animation:chanceHit .4s cubic-bezier(.3,1.8,.5,1)}
+.tl-hint b{font-family:"Klee One",var(--font);font-weight:600;font-size:42px;line-height:1;color:var(--blue)}
+@media (max-width:760px){ .tl-btn b{font-size:44px} .tl-grid.nakama .tl-btn b{font-size:28px} .tl-grid.kaku{max-width:200px} }
+
+/* ---------- 新しいカード（画数ダッシュ・かぶったらダメ！・どっかんリレー・ふしぎなたまご） ---------- */
+.kk-top{display:flex;align-items:center;justify-content:center;gap:18px}
+.kk-top p{margin:0}
+.kk-row{display:flex;justify-content:center;gap:16px;margin:12px 0}
+.kk-btn,.kk-res{display:flex;flex-direction:column;align-items:center;justify-content:center;width:132px;padding:8px 6px 12px;border:3px solid var(--ink);border-radius:20px;background:#fff;color:var(--ink);box-shadow:0 5px 0 var(--ink)}
+.kk-btn{cursor:pointer}
+.kk-btn span,.kk-res span{font-family:var(--kyo);font-weight:600;font-size:84px;line-height:1.2}
+.kk-btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.kk-res{opacity:.6}
+.kk-res b{font-size:19px}
+.kk-res small{font-size:15px;font-weight:900;color:var(--ink-2)}
+.kk-res.on{opacity:1;background:#FFF3C4}
+.kk-res.on small{color:var(--red)}
+.uq-row{display:flex;justify-content:center;gap:12px;margin:14px 0 8px}
+.uq-btn{width:76px;height:76px;border:3px solid var(--ink);border-radius:20px;background:#fff;color:var(--ink);font-family:var(--pop);font-size:36px;box-shadow:0 5px 0 var(--ink);cursor:pointer}
+.uq-btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.uq-btn:disabled{opacity:.4;cursor:default}
+.uq-btn.on{opacity:1;background:#FFE08A}
+.uq-num{font-family:var(--pop);font-size:26px;margin-left:auto}
+.side-row .uq-num + .mk{margin-left:6px}
+.pcard .badge.bomb{right:auto;left:-10px;top:auto;bottom:-9px;width:34px;height:34px;background:#fff;animation:tpulse .6s ease-in-out infinite alternate}
+.badge.bomb svg{width:25px;height:25px}
+.bomb-warn{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:6px 18px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--red);font-weight:900;font-size:19px;white-space:nowrap}
+.bomb-warn svg{width:30px;height:30px}
+.boom-pop svg{width:130px;height:130px;animation:cardPop .5s cubic-bezier(.3,1.6,.5,1)}
+.hatch-art svg{width:210px;height:175px;animation:cardPop .5s cubic-bezier(.3,1.6,.5,1)}
+.egg-shake .kcard{animation:eggShake .35s ease-in-out infinite}
+@keyframes eggShake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+/* いじわる出題・どこまでいける？・びっくりプレゼント */
+.pcard .badge.ij{right:auto;left:-10px;top:-10px;background:#8A4FD8}
+.bomb-warn.ij{color:#6B35B5}
+.bomb-warn.ij b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#8A4FD8;color:#fff;font-size:17px}
+.chip.tag{margin-left:6px;background:#FFF3C4}
+.ij-btn{width:auto;min-width:150px;padding:14px 18px 16px}
+.kk-btn.ij-btn span{font-size:min(58px,calc(136px / var(--n,2)));white-space:nowrap}
+.pr-btn{width:220px;gap:4px;padding:10px 8px 14px}
+.pr-btn svg{width:132px;height:110px}
+.pr-btn b{font-size:18px}
+.gift-art svg{width:174px;height:145px;animation:cardPop .5s cubic-bezier(.3,1.6,.5,1)}
+.gift-art.wob svg{animation:eggShake .7s ease-in-out infinite}
+.r-word.sm{font-size:40px;margin:0}
+.dk{display:flex;align-items:flex-end;justify-content:center;gap:0;margin:44px 0 10px}
+.dk i{position:relative;display:grid;place-items:center;width:72px;height:calc(34px + var(--k)*17px);margin-left:-3px;border:3px solid var(--ink);background:#fff;font-style:normal}
+.dk i.on{background:#7FD8B0}
+.dk b{font-family:var(--pop);font-size:22px}
+.dk .ava{position:absolute;left:50%;top:-46px;transform:translateX(-50%)}
+
+/* ---------- 分かれ道（どっちの 道を 行くか えらぶ） ---------- */
+.lane-info{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px;text-align:left}
+.lane-card{border:3px solid var(--c);border-radius:16px;padding:8px 12px;background:color-mix(in srgb,var(--c) 14%,#fff)}
+.lane-card b{display:flex;align-items:center;gap:6px;font-size:18px;color:var(--ink)}
+.lane-card b::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:var(--c);border:2px solid var(--ink)}
+.lane-card span{display:block;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.btn.lane-b0{background:#8FE0A6}
+.btn.lane-b1{background:#9BD8FF}

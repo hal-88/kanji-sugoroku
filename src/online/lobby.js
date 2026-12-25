@@ -9,7 +9,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'kanji-sugoroku-online';
 const LEVEL = { 1: 'よわい', 2: 'ふつう', 3: 'つよい' };
-const MAP_NAME = { short: 'みじかい', normal: 'ふつう', long: 'ながい' };
+const MAP_NAME = { short: 'みじかい', normal: 'ふつう', long: 'ながい', fork: 'わかれ道' };
 
 let opt = null;        // main.js から もらう { showScreen, face, startGame, toTitle }
 let prof = { name: '', char: 'tanuki' };
@@ -169,7 +169,7 @@ function paintRoom() {
     return `<div class="prow ${mine ? 'me' : ''}"><span class="no">${i + 1}P</span>${charCell}<span class="rname">${esc(m.cpuId ? 'CPU' : m.name)}${tags}</span>${cpuCell}</div>`;
   }).join('');
   $('#room-host-only').hidden = !host;
-  $$('#room-grade button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.grade || 4))));
+  $$('#room-grade button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.grade || 6))));
   $$('#room-time button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === (room.settings?.time ?? 12))));
   const mapNow = host ? hostMap : room.settings?.map || 'normal';
   $$('#room-map button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mapNow)));
@@ -179,7 +179,7 @@ function paintRoom() {
   start.disabled = list.filter(m => !m.uid || m.online !== false).length < 2;
   msg(host
     ? (start.disabled ? 'ともだちが 入るのを まってね（CPU を 入れても あそべるよ）' : 'そろったら「はじめる！」')
-    : `学年 ${room.settings?.grade || 4}年・${room.settings?.time ? room.settings.time + '秒' : '時間なし'}・マップ ${MAP_NAME[room.settings?.map] || 'ふつう'}　ホストが はじめるのを まってね`, '#room-msg');
+    : `学年 ${room.settings?.grade || 6}年・${room.settings?.time ? room.settings.time + '秒' : '時間なし'}・マップ ${MAP_NAME[room.settings?.map] || 'ふつう'}　ホストが はじめるのを まってね`, '#room-msg');
 }
 
 async function onMemberClick(e) {

@@ -4,7 +4,7 @@ import * as Stage from './three/stage.js';
 import { CHARACTERS } from './three/characters.js';
 import { main, upper } from './ui/dialog.js';
 import { sfx, toggleSound, soundOn, unlockSound } from './sfx.js';
-import { startGame, stopGame, pressRoll, setPortraits, isPlaying, isOnline, tapHandCard } from './game/game.js';
+import { startGame, stopGame, pressRoll, setPortraits, isPlaying, isOnline, tapHandCard, peekHand } from './game/game.js';
 import { initOnline, openOnline, leave as leaveOnline } from './online/lobby.js';
 import { CARDS, CARD_IDS, cardHTML, timingText } from './game/cards.js';
 
@@ -18,7 +18,7 @@ setPortraits(portraits);
 /* ---------- 設定（この端末に覚えておく） ---------- */
 const KEY = 'kanji-sugoroku-3d';
 const DEFAULTS = {
-  count: 2, grade: 4, time: 12, map: 'normal',
+  count: 2, grade: 6, time: 12, map: 'normal',
   players: CHARACTERS.map(c => ({ char: c.id, name: '' })),
 };
 let setup = structuredClone(DEFAULTS);
@@ -26,6 +26,8 @@ try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s && Array.isArray(s.players) && s.players.length === 4) setup = { ...DEFAULTS, ...s };
 } catch (e) { /* なし */ }
+// 学年の はじめの値は 6年（2026-12-25）。自分で 学年を えらんだ ことが ない 端末は、前の 4年が のこって いても 6年に する
+if (!setup.gradeSet) setup.grade = DEFAULTS.grade;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* なし */ } };
 
 const face = id => {
@@ -51,6 +53,7 @@ $$('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => {
   if (!b) return;
   sfx('tap');
   setup[seg.dataset.key] = /^\d+$/.test(b.dataset.v) ? Number(b.dataset.v) : b.dataset.v;
+  if (seg.dataset.key === 'grade') setup.gradeSet = true;   // 自分で えらんだ 学年は そのまま おぼえる
   save();
   renderSetup();
   if (seg.dataset.key === 'map') Stage.setMap(setup.map);   // うしろの 島も かわる
@@ -105,7 +108,14 @@ initOnline({
   startGame: (settings, net, exit) => { showScreen('game'); startGame(settings, exit, net); },
 });
 $('#btn-online').addEventListener('click', () => { unlockSound(); sfx('tap'); openOnline(); });
+// 「○○さんだけ 見てね」の ふたを あける（game.js の secret）
+$('#overlay').addEventListener('click', e => {
+  if (!e.target.closest('.cover-open')) return;
+  sfx('tap');
+  e.target.closest('.sheet').classList.remove('covered');
+});
 $('#hand').addEventListener('click', e => {
+  if (e.target.closest('[data-peek]')) { peekHand(); return; }
   const c = e.target.closest('.kcard[data-i]');
   if (c) tapHandCard(Number(c.dataset.i));
 });
@@ -161,10 +171,12 @@ function openHowto() {
       <p class="ht-note">「ぜんたい」で 島を 見わたせます。ゆびで なぞると 島が 回り、2本の ゆびで 大きく・小さく できます。</p>
       <h3 class="ht">マスの しゅるい</h3>
       <div class="sq-legend">${sq.map(([c, l, d]) => `<div class="sq"><i style="background:${c}">${l}</i><span>${d}</span></div>`).join('')}</div>
+      <h3 class="ht">わかれ道</h3>
+      <p class="ht-note">マップ「わかれ道」では、とちゅうで 道が 2本に 分かれます。分かれる マスから 先へ 進む ときに、どっちの 道を 行くか えらべます（どちらも 同じ マス数）。<br>・もりの 道：ポイント・カード・お店が 多い。もどる・ざんねんの マスは なし<br>・こおりの 道：すすむ・もう1回・チャンスが 多い。もどる・ざんねんも ある。お店は なし</p>
       <h3 class="ht">決闘</h3>
-      <p class="ht-note">ほかの人が いる マスに 止まったら、半分の かくりつで 決闘！ ミニゲームは 3つの どれか：<br>・部首しんけいすいじゃく（部首と もう1まいで 漢字が できたら ゲット）<br>・読み早押し対決（正しい 読みを 先に おす。3点 先取）<br>・熟語つなぎ（読みを ヒントに、？に 入る 漢字を 先に おす。3点 先取）<br>かった人は あいてから 20ポイント もらえて、負けた人は 2マス もどる。</p>
+      <p class="ht-note">ほかの人が いる マスに 止まったら、半分の かくりつで 決闘！ ミニゲームは 6つの どれか：<br>・部首しんけいすいじゃく（部首と もう1まいで 漢字が できたら ゲット）<br>・読み早押し対決（正しい 読みを 先に おす。3点 先取）<br>・熟語つなぎ（読みを ヒントに、？に 入る 漢字を 先に おす。3点 先取）<br>・漢字つなひき（読みが 合っているか「あってる／ちがう」で 答えて、正解で つなを 引く）<br>・画数じゅんばんタッチ（4つの 漢字を 画数の 少ない じゅんに タッチ。2点 先取）<br>・部首なかまさがし（その 部首の 漢字を 3つ 見つけて タッチ。2点 先取）<br>かった人は あいてから 20ポイント もらえて、負けた人は 2マス もどる。</p>
       <h3 class="ht">カード</h3>
-      <p class="ht-note">手札は 3まいまで。はじめに 1まい もらえる。自分の番に、サイコロの前なら 何まいでも 使える（サイコロの カードは 使うと すぐ ふる）。<br>「反撃」の カードは、あいてに こうげきされたとき 使える。</p>
+      <p class="ht-note">手札は 3まいまで。はじめに 1まい もらえる。自分の番に、サイコロの前なら 何まいでも 使える（サイコロの カードは 使うと すぐ ふる）。<br>「反撃」の カードは、あいてに こうげきされたとき 使える。<br>ほかの人の カードは、なんまい もっているかだけ 見える。1台で あそぶときは「見る」を おすと 自分の カードが ひらく。</p>
       <div class="card-legend">${cards}</div>
     </div>`,
     buttons: [{ label: 'わかった！', value: true, kind: 'primary' }],

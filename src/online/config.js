@@ -18,5 +18,7 @@ export const ONLINE = {
   nameMaxLength: 6,
   goneMs: 800,         // 「やめる」で ぬけた人の 番が きたら、これだけ 待って CPU に かえる
   offlineMs: 20000,    // 通信が 切れたままの 人の 番が きたら、これだけ 待って CPU に かえる
+  backWaitMs: 3000,    // CPU に かわった人が つながっていたら、番の はじめに これだけ「もどったよ」を 待つ
+  backOffMs: 300,      // 切れたままなら、これだけ 待って「まだ」と 書いて 先へ 進む
   roomExpireHours: 6,  // これより 古い部屋は、同じ ばんごうで 作りなおせる
 };

@@ -55,6 +55,7 @@ function makeLayer(overlayEl) {
     isOpen: () => !!st,
     pressPrimary() {
       if (sheet.classList.contains('cpu')) return; // CPU・ほかの iPad の人が えらんでいる
+      if (sheet.classList.contains('covered')) return; // 「○○さんだけ 見てね」の ふたが しまっている
       if (st && st.primary && performance.now() - st.openedAt > 280) { sfx('tap'); finish(st.primary.value); }
     },
   };

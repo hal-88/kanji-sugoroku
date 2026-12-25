@@ -1,19 +1,22 @@
 // CPU の かんがえ（つよさ 1＝よわい・2＝ふつう・3＝つよい）
 // ここは「どうするか」を決めるだけ。画面の動きは game.js がやる。
-import { CARDS, HAND_MAX } from './cards.js';
+import { CARDS, HAND_MAX, canPlay } from './cards.js';
 import { isCorrect } from './questions.js';
-import { GOAL, tileType } from '../three/stage.js';
+import { GOAL, FORK, laneAt, tileType } from '../three/stage.js';
 
 export const LEVELS = { 1: 'よわい', 2: 'ふつう', 3: 'つよい' };
 import { rand as rnd } from './rng.js';
+import { fallAt, canDig, lastBehind, HIPPARI, DOKO } from './newcards.js';
 const pickOne = a => a[Math.floor(rnd() * a.length)];
 const others = (S, p) => S.players.filter(q => q !== p && q.pos < GOAL);
 const maxBy = (a, f) => a.reduce((b, x) => (b === null || f(x) > f(b) ? x : b), null);
 
 /* ---------- 漢字の問題 ---------- */
 // { think: 秒, text: 入れる答え } か { think, pass: true }
-export function planAnswer(p, q, limit, hint) {
-  const rate = Math.min(0.97, [0, 0.55, 0.75, 0.9][p.cpu] + (hint ? 0.15 : 0));
+const rateOf = (p, hint) => Math.min(0.97, [0, 0.55, 0.75, 0.9][p.cpu] + (hint ? 0.15 : 0));
+// mean＝いじわる出題で えらばれた 問題（すこし まちがえやすい）
+export function planAnswer(p, q, limit, hint, mean = false) {
+  const rate = rateOf(p, hint) - (mean ? 0.15 : 0);
   const [lo, hi] = [null, [4, 11], [3, 8], [2, 5]][p.cpu];
   let think = lo + rnd() * (hi - lo);
   if (limit) think = Math.min(think, limit - 3);
@@ -38,7 +41,7 @@ function wrongYomi(q) {
 // マスの よさ（えらべるサイコロで どこに 止まるか）
 function tileValue(p, pos) {
   if (pos >= GOAL) return 100;
-  return { card: 3, point: 2, fwd: 2, again: 3, chance: 1.5, shop: p.points >= 15 ? 2 : 0, minus: -2, back: -3 }[tileType(pos)] || 0;
+  return { card: 3, point: 2, fwd: 2, again: 3, chance: 1.5, shop: p.points >= 15 ? 2 : 0, minus: -2, back: -3 }[tileType(pos, laneAt(p, pos))] || 0;
 }
 // 手がたい人ほど 反撃カードを 持っているかも
 const risk = q => (q.cards.length ? 0.7 : 1);
@@ -58,7 +61,7 @@ function judge(S, p, id, careless) {
     case 'pick': {
       if (careless) return { score: 5, pip: 1 + Math.floor(rnd() * 6) };
       let pip = 6, best = -Infinity;
-      for (let v = 1; v <= 6; v++) { const s = v * 0.6 + tileValue(p, p.pos + v); if (s > best) { best = s; pip = v; } }
+      for (let v = 1; v <= 6; v++) { const s = v * 0.6 + (fallAt(S.holes, p.pos + v, p.i, laneAt(p, p.pos + v)) >= 0 ? -5 : tileValue(p, p.pos + v)); if (s > best) { best = s; pip = v; } }
       return { score: best >= 100 ? 12 : 5, pip };
     }
     case 'warp': {
@@ -97,13 +100,50 @@ function judge(S, p, id, careless) {
     }
     case 'hint': return p.hint ? null : { score: p.cpu === 3 ? 1 : 3.5 };
     case 'draw': return { score: 4 };
+    case 'kakusu': return { score: 5.5 };
+    case 'unique': return { score: 4 };
+    case 'hatashi': {
+      if (!os.length) return null;
+      // 自分より 前の 人か、ポイントを もっている人に いどむ
+      const t = careless ? any() : maxBy(os, q => q.points + (q === lead ? 8 : 0));
+      return { score: 4.2, target: t.i };
+    }
+    case 'relay': {
+      if (!os.length) return null;
+      const t = careless ? any() : lead;
+      return { score: 5 * risk(t), target: t.i };
+    }
+    case 'ijiwaru': {
+      if (!os.length) return null;
+      const t = careless ? any() : lead;
+      return { score: 4.5 * risk(t), target: t.i };
+    }
+    case 'doko': return { score: dist <= DOKO.step ? 12 : 5 };
+    case 'ana': {
+      if (!canDig(S.holes, p.pos, x => laneAt(p, x))) return null;
+      // すぐ うしろに 人が 多いほど いい
+      const near = os.filter(q => q.pos < p.pos && p.pos - q.pos <= 12).length;
+      return { score: careless ? 5 : near ? 2.5 + near * 1.5 : 0 };
+    }
+    case 'present': {
+      if (!os.length) return null;
+      return { score: 4, target: (careless ? any() : lead).i };
+    }
+    case 'hippari': {
+      const t = lastBehind(S.players, p);
+      if (!t) return null;
+      if (careless) return { score: 5 };
+      if (t.pos + HIPPARI.steps >= GOAL) return null;   // ゴールさせて しまう
+      const gap = p.pos - t.pos;
+      return { score: gap > HIPPARI.steps ? 5 : 2.5 };
+    }
   }
   return null;
 }
 
 // { idx, id, target, pip } か null（使わない）
 export function planCard(S, p) {
-  const usable = p.cards.map((id, idx) => ({ id, idx })).filter(c => CARDS[c.id].kind !== 'counter');
+  const usable = p.cards.map((id, idx) => ({ id, idx })).filter(c => canPlay(c.id));
   if (!usable.length) return null;
   if (p.cpu === 1) {
     if (rnd() > 0.45) return null;
@@ -111,7 +151,7 @@ export function planCard(S, p) {
     return j ? { ...j, ...c } : null;
   }
   // サイコロの カードは 使うと すぐ ふるので、ほかの カードを 先に 使う
-  const ROLL = ['dice2', 'dice3', 'lucky6', 'pick'];
+  const ROLL = ['dice2', 'dice3', 'lucky6', 'pick', 'kakusu', 'doko'];
   const th = p.cpu === 3 ? 3 : 4;
   const pickBest = list => {
     let best = null;
@@ -127,11 +167,46 @@ export function planCard(S, p) {
   return best;
 }
 
+// 画数ダッシュ：どの漢字に するか（つよいほど 画数を 正しく 数えられる）
+// 分かれ道：0＝もりの道（あんしん）、1＝こおりの道（ぼうけん）
+// よわい CPU は きまぐれ。ほかは、おくれて いたら ぼうけん・先頭なら あんしん・ポイントが たまって いたら お店の ある もりの道
+export function planLane(S, p) {
+  if (p.cpu === 1) return rnd() < 0.5 ? 1 : 0;
+  const lead = maxBy(others(S, p), q => q.pos), gap = lead ? lead.pos - p.pos : 0;
+  if (gap >= 5) return 1;
+  if (gap <= -5) return 0;
+  if (p.points >= 30 && p.cards.length < 3) return 0;
+  return rnd() < 0.5 ? 1 : 0;
+}
+export function planKakusu(p, items) {
+  if (rnd() < [0, 0.35, 0.6, 0.85][p.cpu]) return items.reduce((b, x, k) => (x.steps > items[b].steps ? k : b), 0);
+  return Math.floor(rnd() * items.length);
+}
+
+// いじわる出題：どの漢字に するか（つよいほど 読みの 長い むずかしいのを えらぶ）
+export function planIjiwaru(p, qs) {
+  const hard = q => Array.from(q.yomi).length + Array.from(q.kanji).length * 0.5;
+  if (rnd() < [0, 0.3, 0.6, 0.9][p.cpu]) return qs.reduce((b, q, k) => (hard(q) > hard(qs[b]) ? k : b), 0);
+  return Math.floor(rnd() * qs.length);
+}
+
+// どこまでいける？：いま k問 正解。もう1問 いくか（1＝つづける・0＝やめる）
+export function planDoko(p, k, hint) {
+  const r = rnd();   // いつも 1回 ひく（どの iPad でも 運の 順番を 同じに）
+  if (p.pos + k * DOKO.step >= GOAL) return 0;
+  if (p.cpu === 1) return r < 0.5 ? 1 : 0;
+  return rateOf(p, hint) * (k + 1) > k ? 1 : 0;
+}
+
+// びっくりプレゼント：中に 入れるもの（1＝30ポイント・0＝ワナ）／あけるか（1＝あける・0＝かえす）
+export const planPresent = () => (rnd() < 0.45 ? 1 : 0);
+export const planOpen = () => (rnd() < 0.5 ? 1 : 0);
+
 /* ---------- 反撃 ---------- */
 // 'guard' / 'reflect' / 'none'
 export function planCounter(target, attacker, id, owned) {
   const harm = {
-    attack: 3, stop: 4, bomb: 5,
+    attack: 3, stop: 4, bomb: 5, relay: 4, ijiwaru: 2.5,
     thief: Math.min(20, target.points) / 4,
     swap: (target.pos - attacker.pos) / 2,
     snatch: target.cards.length > 1 ? 3 : 0,
@@ -146,7 +221,7 @@ export function planCounter(target, attacker, id, owned) {
 }
 
 /* ---------- お店・すてる ---------- */
-const WANT = { dice3: 8, bomb: 6, warp: 6, reflect: 6, swap: 6, stop: 5, dice2: 5, lucky6: 5, pick: 5, guard: 4, snatch: 4, attack: 4, thief: 4, draw: 4, jump: 3, hint: 2 };
+const WANT = { dice3: 8, bomb: 6, warp: 6, reflect: 6, swap: 6, stop: 5, dice2: 5, lucky6: 5, pick: 5, guard: 4, snatch: 4, attack: 4, thief: 4, draw: 4, jump: 3, hint: 2, relay: 5, kakusu: 5, hatashi: 4, unique: 4, egg: 5, egg1: 7, egg2: 9, ijiwaru: 4, doko: 5, ana: 4, present: 4, hippari: 4 };
 const want = (id, p) => (id === 'hint' && p.cpu < 3 ? 4 : WANT[id] || 3);
 
 // 買うカードの番号（-1 は 買わない）
