@@ -457,7 +457,7 @@ async function rollAndGo(p, mods) {
   if (n === undefined) {
     const want = mods.values || Array.from({ length: mods.count }, () => (mods.six ? 6 : 1 + Math.floor(rand() * 6)));
     const vals = await rollDice(want.length, { values: want });
-    chk(gameId);
+    chk(id);
     n = vals.reduce((a, b) => a + b, 0);
   }
 
