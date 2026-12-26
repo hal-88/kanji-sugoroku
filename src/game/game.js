@@ -1962,7 +1962,7 @@ function duelTimers() {
 
 // 漢字つなひき：ことばと 読みを 見て「あってる／ちがう」。正解で つなを 1回 引く。まちがえると しりもちで 少し うごけない。
 // はたが 自分の がわの 線を こえたら かち（TUG.win 回ぶん）。時間ぎれなら 多く 引いていた人。同点なら つぎに 引いた人
-const TUG = { win: 4, limit: 30000, extra: 15000, freeze: 1500, gap: 400, n: 24 };
+const TUG = { win: 4, limit: 15000, extra: 15000, freeze: 1500, gap: 400, n: 24 };
 async function duelTug(a, b) {
   const id = gameId;
   const [qa, qb] = tugQuestions(S.settings.grade, TUG.n);
