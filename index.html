@@ -27,7 +27,35 @@
       <p class="tagline">読めたら 進める！<br>カードで じゃましあう 3Dすごろく</p>
     </div>
 
+    <div class="mode-pick">
+      <h2 class="mode-q">どうやって あそぶ？</h2>
+      <button type="button" class="mode-card solo" id="btn-solo">
+        <span class="mode-pic" aria-hidden="true">
+          <svg viewBox="0 0 176 124"><rect x="32" y="26" width="112" height="74" rx="12" fill="#3B3345"/><rect x="40" y="34" width="96" height="58" rx="6" fill="#BFE8FF"/><ellipse cx="88" cy="66" rx="36" ry="19" fill="#7BD88F"/><ellipse cx="88" cy="66" rx="25" ry="11.5" fill="none" stroke="#FFF8EA" stroke-width="7" stroke-dasharray="7 4"/></svg>
+          <span class="mode-faces" id="solo-faces"></span>
+        </span>
+        <span class="mode-txt"><b>1台で あそぶ</b><small>1つの 画面を みんなで かこんで あそぶ。<br>CPU とも たいせん できる</small></span>
+      </button>
+      <button type="button" class="mode-card online" id="btn-online">
+        <span class="mode-pic" aria-hidden="true">
+          <svg viewBox="0 0 176 124"><path d="M46 32C60 6 116 6 130 32" fill="none" stroke="#2B2233" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11"/><g fill="#3B3345"><rect x="2" y="38" width="80" height="62" rx="11"/><rect x="94" y="38" width="80" height="62" rx="11"/></g><g fill="#FFF8EA"><rect x="9" y="45" width="66" height="48" rx="5"/><rect x="101" y="45" width="66" height="48" rx="5"/></g></svg>
+          <span class="mode-faces" id="online-faces"></span>
+        </span>
+        <span class="mode-txt"><b>オンラインで あそぶ</b><small>1人 1台ずつ つかって あそぶ。<br>部屋の ばんごうで ともだちと つながる</small></span>
+      </button>
+      <button type="button" class="pill" id="btn-howto-title">あそびかた</button>
+    </div>
+  </section>
+
+  <!-- ===== 1台で あそぶ（人数・キャラ・マップなど） ===== -->
+  <section class="screen" id="screen-setup">
+    <div class="t-logo-area">
+      <h1 class="logo big">漢字<br>すごろく</h1>
+      <p class="tagline">1台を かこんで<br>みんなで たいせん！</p>
+    </div>
+
     <form class="setup" id="setup" autocomplete="off" onsubmit="return false">
+      <h2 class="o-title">1台で あそぶ</h2>
       <div class="field">
         <span class="lbl">人数</span>
         <div class="seg" data-key="count">
@@ -64,8 +92,7 @@
         </div>
       </div>
       <div class="setup-actions">
-        <button type="button" class="pill" id="btn-howto-title">あそびかた</button>
-        <button type="button" class="pill online-pill" id="btn-online">オンライン</button>
+        <button type="button" class="pill" id="btn-setup-back">もどる</button>
         <button type="button" class="btn-roll" id="btn-start">はじめる！</button>
       </div>
     </form>
@@ -79,7 +106,7 @@
     </div>
 
     <form class="setup" id="online-entry" autocomplete="off" onsubmit="return false">
-      <h2 class="o-title">オンライン たいせん</h2>
+      <h2 class="o-title">オンラインで あそぶ</h2>
       <div class="field">
         <span class="lbl">なまえ</span>
         <input class="o-name" id="o-name" maxlength="6" placeholder="6文字まで" spellcheck="false">

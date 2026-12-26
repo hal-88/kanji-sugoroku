@@ -90,7 +90,12 @@ Stage.setMap(setup.map);
 
 /* ---------- 画面の切りかえ ---------- */
 function showScreen(name) { $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name)); }
+// はじめの画面＝「1台で／オンラインで」を えらぶ。1台は screen-setup、オンラインは screen-online へ 分かれる（2026-12-26）
 function backToTitle() { showScreen('title'); renderSetup(); Stage.setMap(setup.map); }
+$('#solo-faces').innerHTML = CHARACTERS.map(c => face(c.id)).join('');
+$('#online-faces').innerHTML = CHARACTERS.slice(0, 2).map(c => face(c.id)).join('');
+$('#btn-solo').addEventListener('click', () => { unlockSound(); sfx('tap'); showScreen('setup'); });
+$('#btn-setup-back').addEventListener('click', () => { sfx('tap'); backToTitle(); });
 
 $('#btn-start').addEventListener('click', () => {
   unlockSound();
